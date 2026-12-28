@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vault Breach</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #070b14;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    @keyframes tumblerPop {
+      0% { transform: scale(0.86) translateY(2px); opacity: 0.5; }
+      65% { transform: scale(1.06) translateY(-1px); }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .tumbler-unlocked {
+      animation: tumblerPop 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.25); }
+      50% { box-shadow: 0 0 18px 2px rgba(245, 158, 11, 0.2); }
+    }
+    .vault-breached-glow {
+      animation: pulseGlow 2.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#070b14] text-slate-100 antialiased selection:bg-amber-500/30 selection:text-amber-200">
+  <div id="app" class="min-h-screen flex flex-col">
+    <!-- Compact Sticky Vault Bar -->
+    <header class="sticky top-0 z-30 border-b border-amber-500/35 bg-[#141008]/95 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-3 sm:px-5 py-1.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[11px] font-extrabold tracking-wider text-amber-300 uppercase shrink-0">Vault</span>
+            <code id="sticky-moodle-code" class="font-mono-code text-xs px-2 py-0.5 rounded bg-black/65 border border-amber-500/45 text-amber-200 select-all">
+              LOCKED
+            </code>
+            <span id="sticky-counter" class="text-[11px] font-mono-code px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-500/30">
+              0/0
+            </span>
+            <button type="button" onclick="copyMoodleCode()" class="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-400 hover:bg-amber-300 text-stone-950 transition-colors cursor-pointer">
+              Copy
+            </button>
+            <span id="copy-feedback" class="text-[11px] text-amber-200 hidden">Copied!</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button type="button" onclick="revealAll()" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/35 cursor-pointer">
+              Unlock All
+            </button>
+            <button type="button" onclick="resetVault()" class="px-2 py-0.5 rounded text-[11px] font-semibold bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-600 cursor-pointer">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Tumbler Strip -->
+        <div id="tumblers-container" class="mt-1.5 grid gap-1"></div>
+
+        <!-- Compact Breach Strip -->
+        <div id="celebration-banner" class="hidden mt-1.5 rounded-lg bg-amber-500/20 border border-amber-300/50 px-2.5 py-1 vault-breached-glow flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-amber-200 truncate">
+            <span>VAULT BREACHED!</span>
+            <span id="celebration-code" class="font-mono-code ml-1.5 text-amber-100"></span>
+          </div>
+          <button type="button" onclick="resetVault()" class="px-2.5 py-0.5 rounded text-[11px] font-bold bg-amber-300 hover:bg-amber-200 text-stone-950 shrink-0 cursor-pointer">
+            Reset
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Question Cards Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+        <div>
+          <h1 id="pack-title" class="text-xl sm:text-2xl font-bold text-slate-50">Vault Code</h1>
+          <p id="pack-subtitle" class="text-xs sm:text-sm text-slate-400">
+            Type your answer or tap chips in order
+          </p>
+        </div>
+        <div id="tier-legend" class="flex items-center gap-2 text-xs text-sky-200/90 bg-sky-950/50 border border-sky-700/40 rounded-xl px-3 py-1.5">
+          <span id="moodle-tier-badge" class="font-semibold text-amber-300">0/0 · No tier</span>
+          <span class="text-slate-600">|</span>
+          <span id="tier-thresholds-text"></span>
+        </div>
+      </div>
+
+      <div id="questions-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
+    </main>
+  </div>
+
+  <script id="vault-pack" type="application/json">{"title": "Vault Breach — 4th Grade Science Module 2", "subtitle": "Answer the questions correctly to unlock the vault!", "pin": "scienceiseasy", "tiers": {"checkpoint": 5, "strong": 10, "full": 15}, "questions": [{"id": 1, "chapter": "Plant Structures", "type": "text", "prompt": "Which part of a plant takes in water from the soil?", "placeholder": "Type answer in here", "accepted": ["roots", "root"], "hint": "They grow underground.", "solution": "Roots take in water and minerals from the soil."}, {"id": 2, "chapter": "Plant Structures", "type": "text", "prompt": "Which tubes carry water from the roots to the leaves?", "placeholder": "Type answer in here", "accepted": ["xylem"], "hint": "They are the plant's water highways.", "solution": "Xylem carries water and minerals from the roots to the leaves."}, {"id": 3, "chapter": "Plant Structures", "type": "text", "prompt": "Which tubes carry food made by the leaves to the rest of the plant?", "placeholder": "Type answer in here", "accepted": ["phloem"], "hint": "They are the plant's food highways.", "solution": "Phloem carries food to different parts of the plant."}, {"id": 4, "chapter": "Biological Organization", "type": "order", "prompt": "Put these parts of a living thing in order, from smallest to largest.", "chips": ["Cell", "Tissue", "Organ", "Organ System", "Organism"], "answerOrder": ["Cell", "Tissue", "Organ", "Organ System", "Organism"], "shuffle": true, "hint": "A cell is the smallest part.", "solution": "Cells form tissues, tissues form organs, organs form organ systems, and these make up an organism."}, {"id": 5, "chapter": "Human Respiratory System", "type": "text", "prompt": "Which muscle helps pull air into your lungs?", "placeholder": "Type answer in here", "accepted": ["diaphragm"], "hint": "It is below your lungs.", "solution": "The diaphragm moves down to help air enter the lungs."}, {"id": 6, "chapter": "Plant and Animal Survival", "type": "text", "prompt": "Which part of a plant attracts bees and helps the plant make seeds?", "placeholder": "Type answer in here", "accepted": ["flower", "flowers"], "hint": "They are often colourful.", "solution": "Flowers attract bees and other pollinators that help plants make seeds."}, {"id": 7, "chapter": "Plant and Animal Survival", "type": "text", "prompt": "Which body parts help fish breathe underwater?", "placeholder": "Type answer in here", "accepted": ["gills"], "hint": "Fish use these instead of lungs.", "solution": "Gills take oxygen from the water."}, {"id": 8, "chapter": "Plant and Animal Survival", "type": "order", "prompt": "Put the steps of a body's response in the correct order.", "chips": ["Sense", "Process", "Respond"], "answerOrder": ["Sense", "Process", "Respond"], "shuffle": true, "hint": "First you notice something, then your brain thinks, and finally your body acts.", "solution": "Your senses notice something, your brain processes the information, and your body responds."}, {"id": 9, "chapter": "Hearing and Vision", "type": "text", "prompt": "Which part of the eye detects light?", "placeholder": "Type answer in here", "accepted": ["retina"], "hint": "It is at the back of your eye.", "solution": "The retina detects light and sends signals to the brain."}, {"id": 10, "chapter": "Hearing and Vision", "type": "text", "prompt": "Which part of your ear vibrates when sound waves reach it?", "placeholder": "Type answer in here", "accepted": ["eardrum"], "hint": "It is a thin part inside your ear.", "solution": "The eardrum vibrates when sound waves reach it."}, {"id": 11, "chapter": "Stimulus and Response", "type": "text", "prompt": "What is it called when a plant grows towards light?", "placeholder": "Type answer in here", "accepted": ["phototropism"], "hint": "The word starts with 'photo', which means light.", "solution": "Phototropism is when a plant grows towards or away from light."}, {"id": 12, "chapter": "Stimulus and Response", "type": "text", "prompt": "What is it called when plant roots grow towards water?", "placeholder": "Type answer in here", "accepted": ["hydrotropism"], "hint": "The word starts with 'hydro', which relates to water.", "solution": "Hydrotropism is when plant roots grow towards water."}, {"id": 13, "chapter": "Earth's Surface", "type": "text", "prompt": "What is the process called when rocks break into smaller pieces?", "placeholder": "Type answer in here", "accepted": ["weathering"], "hint": "Wind, water, and ice can break rocks down.", "solution": "Weathering breaks rocks into smaller pieces."}, {"id": 14, "chapter": "Earth's Surface", "type": "text", "prompt": "What is the process called when wind or water carries soil and rocks away?", "placeholder": "Type answer in here", "accepted": ["erosion"], "hint": "It moves broken rock and soil to another place.", "solution": "Erosion moves soil and broken rocks from one place to another."}, {"id": 15, "chapter": "Earth's Layers", "type": "order", "prompt": "Put Earth's layers in order, from the outside to the centre.", "chips": ["Crust", "Mantle", "Outer Core", "Inner Core"], "answerOrder": ["Crust", "Mantle", "Outer Core", "Inner Core"], "shuffle": true, "hint": "The crust is the layer where we live.", "solution": "Earth's layers are the crust, mantle, outer core, and inner core."}, {"id": 16, "chapter": "Earth's Layers", "type": "text", "prompt": "Which is the thickest layer of Earth?", "placeholder": "Type answer in here", "accepted": ["mantle"], "hint": "It is between the crust and the outer core.", "solution": "The mantle is Earth's thickest layer."}, {"id": 17, "chapter": "Tectonics and Geologic Evidence", "type": "text", "prompt": "What are the large pieces of Earth's crust called?", "placeholder": "Type answer in here", "accepted": ["tectonic plates", "plates"], "hint": "They move slowly and can cause earthquakes.", "solution": "Tectonic plates are large pieces of Earth's outer layer that move slowly."}, {"id": 18, "chapter": "Tectonics and Geologic Evidence", "type": "order", "prompt": "Put these events in the correct order to show how an earthquake happens.", "chips": ["Rocks get stuck", "Pressure builds up", "Rocks suddenly move", "The ground shakes"], "answerOrder": ["Rocks get stuck", "Pressure builds up", "Rocks suddenly move", "The ground shakes"], "shuffle": true, "hint": "Pressure builds when rocks cannot move freely.", "solution": "Rocks get stuck, pressure builds, the rocks suddenly move, and the ground shakes."}, {"id": 19, "chapter": "Earth Processes and Natural Hazards", "type": "text", "prompt": "What are the huge ocean waves that can be caused by underwater earthquakes called?", "placeholder": "Type answer in here", "accepted": ["tsunami", "tsunamis"], "hint": "They can flood towns near the coast.", "solution": "A tsunami is a series of powerful ocean waves that can be caused by an underwater earthquake."}, {"id": 20, "chapter": "Earthquake-Resistant Design", "type": "order", "prompt": "Put these steps in order when choosing a building design.", "chips": ["Identify the requirements", "Check the limits", "Compare the designs", "Choose the best design"], "answerOrder": ["Identify the requirements", "Check the limits", "Compare the designs", "Choose the best design"], "shuffle": true, "hint": "First decide what the building must do and what limits you have.", "solution": "Identify the criteria, check the constraints, compare the designs, and choose the best design."}], "completion_code": "AFEGHIkLSJBSHEISRTTS", "unlock_code": "unlock"}</script>
+  <script>
+    function shuffleArray(items) {
+      const copy = [...items];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function normalizeTerm(val) {
+      return String(val || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    const PACK = JSON.parse(document.getElementById("vault-pack").textContent);
+    const HOST_PIN = String(PACK.unlock_code || PACK.pin || "scienceiseasy");
+    const COMPLETION_CODE = String(PACK.completion_code || `P${PACK.questions.length}-DONE`);
+    const TIERS = PACK.tiers || { checkpoint: 3, strong: 6, full: null };
+
+    function buildQuestions(pack) {
+      return pack.questions.map((raw, idx) => {
+        const q = { ...raw };
+        q.id = raw.id ?? idx + 1;
+        q.slot = idx + 1;
+        q.chapter = raw.chapter || "Module";
+        q.type = raw.type || "text";
+        if (q.type === "order") {
+          const baseChips = Array.isArray(raw.chips) ? [...raw.chips] : [];
+          q.answerOrder = Array.isArray(raw.answerOrder) ? [...raw.answerOrder] : [...baseChips];
+          q.chips = raw.shuffle !== false ? shuffleArray(baseChips) : baseChips;
+        } else {
+          q.placeholder = raw.placeholder || "Type answer in here";
+          q.accepted = Array.isArray(raw.accepted) ? raw.accepted : [];
+        }
+        return q;
+      });
+    }
+
+    const QUESTIONS = buildQuestions(PACK);
+
+    const state = {
+      unlockedById: {},
+      feedbackById: {},
+      showHintById: {},
+      orderSelectionById: {},
+      draftById: {}
+    };
+
+    function toggleHint(id) {
+      state.showHintById[id] = !state.showHintById[id];
+      renderQuestionsGrid();
+    }
+
+    function unlockQuestion(id, msg = null) {
+      const q = QUESTIONS.find((item) => item.id === id);
+      if (!q) return;
+      state.unlockedById[id] = true;
+      state.feedbackById[id] = {
+        status: "success",
+        text: msg || `Unlocked Slot ${q.slot}. (${q.solution || ""})`
+      };
+      renderAll();
+    }
+
+    function revealAll() {
+      const entered = window.prompt("Enter unlock code to unlock all questions:");
+      if (entered === null || entered.trim() !== HOST_PIN) return false;
+      QUESTIONS.forEach((q) => {
+        state.unlockedById[q.id] = true;
+        state.feedbackById[q.id] = {
+          status: "success",
+          text: `Unlocked by host. (${q.solution || ""})`
+        };
+      });
+      renderAll();
+      return true;
+    }
+
+    function resetVault() {
+      state.unlockedById = {};
+      state.feedbackById = {};
+      state.showHintById = {};
+      state.orderSelectionById = {};
+      state.draftById = {};
+      renderAll();
+    }
+
+    function updateDraft(id, value) {
+      state.draftById[id] = value;
+    }
+
+    function checkTextAnswer(id) {
+      const q = QUESTIONS.find((item) => item.id === id);
+      if (!q || state.unlockedById[id]) return;
+      const inputEl = document.getElementById(`text-input-${id}`);
+      const raw = inputEl ? inputEl.value : (state.draftById[id] || "");
+      state.draftById[id] = raw;
+      const normalized = normalizeTerm(raw);
+      if (!normalized) {
+        state.feedbackById[id] = { status: "error", text: "Type an answer first." };
+        renderQuestionsGrid();
+        return;
+      }
+      const matched = q.accepted.some((term) => normalizeTerm(term) === normalized);
+      if (matched) {
+        unlockQuestion(id, `Correct! Slot ${q.slot} unlocked. (${q.solution || ""})`);
+      } else {
+        state.feedbackById[id] = {
+          status: "error",
+          text: "Not quite—try again or check the hint."
+        };
+        renderQuestionsGrid();
+      }
+    }
+
+    function tapOrderChip(id, chip) {
+      const q = QUESTIONS.find((item) => item.id === id);
+      if (!q || state.unlockedById[id]) return;
+      const current = state.orderSelectionById[id] || [];
+      if (current.includes(chip)) return;
+      const next = [...current, chip];
+      state.orderSelectionById[id] = next;
+      if (next.length === q.answerOrder.length) {
+        if (next.every((val, idx) => val === q.answerOrder[idx])) {
+          unlockQuestion(id, `Exact order! Slot ${q.slot} unlocked. (${q.solution || ""})`);
+          return;
+        }
+        state.feedbackById[id] = {
+          status: "error",
+          text: "Order didn't match—cleared so you can retry."
+        };
+        state.orderSelectionById[id] = [];
+      }
+      renderQuestionsGrid();
+    }
+
+    function clearOrder(id) {
+      delete state.orderSelectionById[id];
+      delete state.feedbackById[id];
+      renderQuestionsGrid();
+    }
+
+    function jumpToQuestion(id) {
+      const el = document.getElementById(`question-card-${id}`);
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function getMoodleCode() {
+      const total = QUESTIONS.length;
+      const unlocked = QUESTIONS.filter((q) => state.unlockedById[q.id]);
+      const count = unlocked.length;
+      const fullReq = TIERS.full ?? total;
+      const strongReq = TIERS.strong ?? Math.ceil(total * 0.6);
+      const cpReq = TIERS.checkpoint ?? Math.ceil(total * 0.3);
+
+      let tier = "No tier";
+      if (count >= fullReq && total > 0) tier = "Full (100%)";
+      else if (count >= strongReq) tier = "Strong (70%)";
+      else if (count >= cpReq) tier = "Checkpoint (40%)";
+
+      const code = (total > 0 && count === total) ? COMPLETION_CODE : `LOCKED (${count}/${total})`;
+      return { code, tier, count, total };
+    }
+
+    function copyMoodleCode() {
+      const { code } = getMoodleCode();
+      navigator.clipboard?.writeText(code).catch(() => {});
+      const fb = document.getElementById("copy-feedback");
+      if (fb) {
+        fb.classList.remove("hidden");
+        setTimeout(() => fb.classList.add("hidden"), 1500);
+      }
+    }
+
+    function renderHeaderMeta() {
+      document.title = PACK.title || "Vault Breach";
+      document.getElementById("pack-title").textContent = PACK.title || "Vault Code";
+      document.getElementById("pack-subtitle").textContent = PACK.subtitle || "Type your answer or tap chips in order";
+      const total = QUESTIONS.length;
+      const cpReq = TIERS.checkpoint ?? Math.ceil(total * 0.3);
+      const strongReq = TIERS.strong ?? Math.ceil(total * 0.6);
+      const fullReq = TIERS.full ?? total;
+      document.getElementById("tier-thresholds-text").textContent =
+        `${cpReq}–${Math.max(cpReq, strongReq - 1)} = Checkpoint · ${strongReq}–${Math.max(strongReq, fullReq - 1)} = Strong · ${fullReq} = Full`;
+    }
+
+    function renderTrackerStrip() {
+      const total = QUESTIONS.length;
+      const { code, tier, count } = getMoodleCode();
+
+      document.getElementById("sticky-moodle-code").textContent = code;
+      document.getElementById("sticky-counter").textContent = `${count}/${total}`;
+      document.getElementById("moodle-tier-badge").textContent = `${count}/${total} · ${tier}`;
+
+      const tumblers = document.getElementById("tumblers-container");
+      tumblers.style.gridTemplateColumns = `repeat(${Math.max(1, total)}, minmax(0, 1fr))`;
+      tumblers.innerHTML = QUESTIONS.map((q) => {
+        const isUnlocked = Boolean(state.unlockedById[q.id]);
+        return `
+          <button type="button" onclick="jumpToQuestion(${q.id})" title="Slot ${q.slot}: ${escapeHTML(q.chapter)}" class="rounded border px-1 py-1 flex items-center justify-center gap-1 cursor-pointer ${
+            isUnlocked ? "bg-amber-400/20 border-amber-300/60 text-amber-100" : "bg-black/50 border-amber-500/25 text-stone-400 hover:border-amber-400/50"
+          }">
+            <span class="text-[9px] text-amber-200/70">${q.slot}</span>
+            <span class="font-mono-code text-xs font-extrabold ${isUnlocked ? "text-amber-200 tumbler-unlocked" : "text-stone-600"}">${isUnlocked ? "✓" : "·"}</span>
+          </button>
+        `;
+      }).join("");
+
+      const banner = document.getElementById("celebration-banner");
+      if (total > 0 && count === total) {
+        banner.classList.remove("hidden");
+        document.getElementById("celebration-code").textContent = code;
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+
+    function renderQuestionsGrid() {
+      document.getElementById("questions-grid").innerHTML = QUESTIONS.map((q) => {
+        const isUnlocked = Boolean(state.unlockedById[q.id]);
+        const fb = state.feedbackById[q.id];
+        const hintVisible = Boolean(state.showHintById[q.id]);
+        const pickedOrder = state.orderSelectionById[q.id] || [];
+        const draftValue = state.draftById[q.id] || "";
+
+        const fbHTML = fb ? `<div class="mt-3 rounded-xl border px-3.5 py-2 text-xs sm:text-sm ${
+          fb.status === "success" ? "bg-teal-950/75 border-teal-400/50 text-teal-200" : "bg-rose-950/70 border-rose-500/40 text-rose-200"
+        }">${escapeHTML(fb.text)}</div>` : "";
+
+        const hintHTML = hintVisible && q.hint
+          ? `<div class="mt-3 rounded-xl bg-sky-950/60 border border-sky-500/35 px-3.5 py-2 text-xs sm:text-sm text-sky-200"><strong>Hint:</strong> ${escapeHTML(q.hint)}</div>`
+          : "";
+
+        let controlsHTML = "";
+        if (q.type === "order") {
+          controlsHTML = `
+            <div class="space-y-2.5">
+              <div class="flex flex-wrap gap-2">${q.chips.map((chip) => {
+                const idx = pickedOrder.indexOf(chip);
+                const chosen = idx !== -1;
+                return `<button type="button" ${isUnlocked || chosen ? "disabled" : ""} onclick="tapOrderChip(${q.id}, '${escapeHTML(chip).replace(/'/g, "\'")}')" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border ${
+                  chosen ? "bg-sky-500/25 border-sky-400 text-sky-100" : "bg-slate-950/90 hover:bg-slate-800 border-slate-700/90 text-slate-200 cursor-pointer"
+                }">${chosen ? `${idx + 1}. ` : ""}${escapeHTML(chip)}</button>`;
+              }).join("")}</div>
+              ${!isUnlocked && pickedOrder.length > 0 ? `<button type="button" onclick="clearOrder(${q.id})" class="text-xs text-slate-400 hover:text-white underline cursor-pointer">Clear selection</button>` : ""}
+            </div>
+          `;
+        } else {
+          controlsHTML = `
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="text-input-${q.id}"
+                type="text"
+                value="${escapeHTML(draftValue)}"
+                ${isUnlocked ? "disabled" : ""}
+                placeholder="${escapeHTML(q.placeholder)}"
+                oninput="updateDraft(${q.id}, this.value)"
+                onkeydown="if (event.key === 'Enter') { event.preventDefault(); checkTextAnswer(${q.id}); }"
+                class="flex-1 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-950/90 border border-slate-700/90 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400 disabled:opacity-60"
+              />
+              <button
+                type="button"
+                ${isUnlocked ? "disabled" : ""}
+                onclick="checkTextAnswer(${q.id})"
+                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 border border-sky-400/40 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-default shrink-0"
+              >
+                Check
+              </button>
+            </div>
+          `;
+        }
+
+        return `
+          <article id="question-card-${q.id}" class="rounded-2xl border p-4 sm:p-5 flex flex-col justify-between ${
+            isUnlocked ? "bg-slate-900/95 border-teal-400/50" : "bg-slate-900/80 border-slate-800"
+          }">
+            <div>
+              <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-mono-code font-bold text-slate-400">Q${q.id}</span>
+                  <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">Slot ${q.slot}</span>
+                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-400/30">${escapeHTML(q.chapter)}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs text-slate-400">Status:</span>
+                  <span class="font-mono-code text-xs font-extrabold px-2.5 py-0.5 rounded-lg border ${
+                    isUnlocked ? "bg-teal-500/20 border-teal-400/60 text-teal-200 tumbler-unlocked" : "bg-slate-950 border-slate-800 text-slate-500"
+                  }">${isUnlocked ? "OPEN" : "LOCKED"}</span>
+                </div>
+              </div>
+              <p class="text-base sm:text-lg font-semibold text-white leading-snug mb-3.5">${escapeHTML(q.prompt)}</p>
+              ${controlsHTML}
+              ${hintHTML}
+              ${fbHTML}
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+              <button type="button" onclick="toggleHint(${q.id})" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">
+                ${hintVisible ? "Hide Hint" : "Hint"}
+              </button>
+              ${isUnlocked ? `<span class="text-xs font-semibold text-teal-300">Unlocked</span>` : ""}
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderAll() {
+      renderHeaderMeta();
+      renderTrackerStrip();
+      renderQuestionsGrid();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
